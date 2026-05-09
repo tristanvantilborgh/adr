@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1a1a1a">
+<title>ADR Noodfiche &mdash; Gevarencode opzoeken</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    color:#1a1a1a;
+    background:#f5f5f3;
+    -webkit-font-smoothing:antialiased;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(80px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  }
+  .app{
+    max-width:480px;
+    margin:0 auto;
+    padding:20px 16px 24px;
+  }
+  header{
+    margin-bottom:20px;
+    padding-bottom:16px;
+    border-bottom:1px solid #d8d6d2;
+  }
+  header h1{
+    font-size:18px;
+    font-weight:600;
+    letter-spacing:.01em;
+    margin:0 0 4px;
+  }
+  header p{
+    font-size:12px;
+    color:#666;
+    margin:0;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+  }
+
+  /* Oranje ADR-bord met invulvelden */
+  .placard{
+    background:#f08c1f;
+    border:3px solid #1a1a1a;
+    border-radius:6px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08);
+    margin:0 auto 20px;
+    width:100%;
+    max-width:280px;
+    aspect-ratio: 30 / 20;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .placard-row{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#f08c1f;
+  }
+  .placard-row input{
+    width:100%;
+    height:100%;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:#1a1a1a;
+    font-family:"SF Mono","Roboto Mono",Menlo,Consolas,monospace;
+    font-weight:700;
+    font-size:42px;
+    letter-spacing:.06em;
+    text-align:center;
+    padding:0;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  .placard-row input::placeholder{color:rgba(0,0,0,.32);font-weight:600}
+  .placard-divider{
+    height:3px;
+    background:#1a1a1a;
+  }
+  .placard-hint{
+    text-align:center;
+    font-size:11px;
+    color:#666;
+    margin:-8px 0 20px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+  }
+  .placard-hint span{display:inline-block;padding:0 6px}
+
+  /* Status / hoofdwaarschuwing */
+  .alert{
+    border:1px solid #d8d6d2;
+    background:#fff;
+    border-radius:6px;
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .alert.danger{
+    border-left:4px solid #b3261e;
+  }
+  .alert.warn{
+    border-left:4px solid #c97a00;
+  }
+  .alert.info{
+    border-left:4px solid #4a5c75;
+  }
+  .alert.muted{
+    background:#fafaf8;
+    color:#666;
+  }
+  .alert h2{
+    font-size:11px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:#666;
+    margin:0 0 6px;
+  }
+  .alert .title{
+    font-size:17px;
+    font-weight:600;
+    color:#1a1a1a;
+    margin:0 0 8px;
+    line-height:1.3;
+  }
+  .alert p{margin:0 0 8px}
+  .alert p:last-child{margin-bottom:0}
+  .alert ul{margin:6px 0 0;padding-left:18px}
+  .alert ul li{margin-bottom:4px}
+  .alert .meta{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:10px;
+  }
+  .tag{
+    display:inline-block;
+    padding:2px 8px;
+    background:#efece7;
+    border:1px solid #d8d6d2;
+    border-radius:3px;
+    font-size:11px;
+    color:#444;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .tag.x{background:#fbe9e7;border-color:#e8a7a0;color:#5d1a14}
+  .tag.intense{background:#fdf3e0;border-color:#e8c59c;color:#5d3a14}
+
+  .section-label{
+    font-size:11px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:#666;
+    margin:22px 0 8px;
+  }
+
+  ol.steps{
+    margin:0;
+    padding:0;
+    list-style:none;
+    counter-reset:s;
+  }
+  ol.steps li{
+    counter-increment:s;
+    background:#fff;
+    border:1px solid #d8d6d2;
+    border-radius:6px;
+    padding:12px 14px 12px 44px;
+    position:relative;
+    margin-bottom:8px;
+    font-size:14px;
+  }
+  ol.steps li::before{
+    content:counter(s);
+    position:absolute;
+    left:12px;
+    top:11px;
+    width:24px;
+    height:24px;
+    border-radius:50%;
+    background:#1a1a1a;
+    color:#fff;
+    font-size:12px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .emergency-bar{
+    position:fixed;
+    bottom:0;left:0;right:0;
+    background:#1a1a1a;
+    color:#fff;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    z-index:100;
+  }
+  .emergency-bar .label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:#bbb;
+  }
+  .emergency-bar a{
+    background:#b3261e;
+    color:#fff;
+    text-decoration:none;
+    padding:10px 18px;
+    border-radius:4px;
+    font-weight:600;
+    font-size:15px;
+    letter-spacing:.04em;
+  }
+  .emergency-bar a:active{background:#8c1d18}
+
+  footer{
+    margin-top:28px;
+    padding-top:14px;
+    border-top:1px solid #d8d6d2;
+    font-size:11px;
+    color:#888;
+    line-height:1.5;
+  }
+  footer p{margin:0 0 6px}
+
+  .reset-btn{
+    background:none;
+    border:1px solid #d8d6d2;
+    color:#444;
+    padding:6px 12px;
+    border-radius:4px;
+    font-size:12px;
+    cursor:pointer;
+  }
+  .reset-btn:active{background:#efece7}
+
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="row">
+      <div>
+        <h1>ADR Noodfiche</h1>
+        <p>Gevaren bij lekkage uit vrachtwagen</p>
+      </div>
+      <button class="reset-btn" id="reset" type="button">Wissen</button>
+    </div>
+  </header>
+
+  <!-- Oranje bord -->
+  <div class="placard" role="group" aria-label="ADR-bord">
+    <div class="placard-row">
+      <input id="kemler" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
+             maxlength="4" placeholder="33" aria-label="Bovenste nummer (gevarencode)">
+    </div>
+    <div class="placard-divider"></div>
+    <div class="placard-row">
+      <input id="un" type="text" inputmode="numeric" autocomplete="off"
+             maxlength="4" placeholder="1203" aria-label="Onderste nummer (UN-nummer)">
+    </div>
+  </div>
+  <div class="placard-hint">
+    <span>Boven&nbsp;= gevaar</span><span>&middot;</span><span>Onder&nbsp;= UN-nr</span>
+  </div>
+
+  <!-- Resultaten -->
+  <div id="result-stof" class="alert muted">
+    <h2>Stof (UN&#8209;nummer)</h2>
+    <p>Vul het onderste nummer in om de stof te identificeren.</p>
+  </div>
+
+  <div id="result-gevaar" class="alert muted">
+    <h2>Hoofdgevaar (gevarencode)</h2>
+    <p>Vul het bovenste nummer in om de specifieke gevaren te zien.</p>
+  </div>
+
+  <div id="result-leak" class="alert muted">
+    <h2>Wat gebeurt er bij lekkage?</h2>
+    <p>Wacht op invoer van de gevarencode hierboven.</p>
+  </div>
+
+  <div class="section-label">Algemene noodprocedure</div>
+  <ol class="steps">
+    <li><strong>Bel 112.</strong> Geef beide nummers van het oranje bord, locatie en aard van de lekkage door.</li>
+    <li><strong>Hou afstand.</strong> Minstens 50 m bij vloeistof, 100 m bij gas, 300 m bij giftige of explosieve stoffen.</li>
+    <li><strong>Ga bovenwinds staan.</strong> Plaats jezelf met de wind in de rug, weg van damp of rook.</li>
+    <li><strong>Geen ontstekingsbronnen.</strong> Geen vuur, geen sigaret, geen motor starten, geen lichtschakelaar bedienen.</li>
+    <li><strong>Waarschuw omstaanders.</strong> Help evacueren maar betreed nooit zelf de gevarenzone.</li>
+    <li><strong>Spoel geen product weg.</strong> Riolering of waterloop wordt zo besmet; wacht op de hulpdiensten.</li>
+    <li><strong>Volg instructies van de hulpdiensten.</strong> Zij hebben specifieke noodfiches per UN&#8209;nummer.</li>
+  </ol>
+
+  <footer>
+    <p><strong>Bron.</strong> Gevarencodes (GEVI/Kemler) en UN&#8209;nummers volgens ADR&nbsp;2025 (UNECE).
+       De stoflijst bevat de meest voorkomende ~300 UN&#8209;nummers voor wegtransport.</p>
+    <p><strong>Beperking.</strong> Deze fiche is informatief en vervangt geen officiële ERICard, vervoersdocument
+       of instructies van de hulpdiensten.</p>
+  </footer>
+
+</div>
+
+<div class="emergency-bar">
+  <div>
+    <div class="label">Hulpdiensten</div>
+    <div style="font-size:13px">Bij ongeval steeds bellen</div>
+  </div>
+  <a href="tel:112" aria-label="Bel het noodnummer 112">Bel 112</a>
+</div>
+
+<script>
+/* ============================================================
+   Gevarencodes (GEVI / Kemler) — volgens ADR 2025 (UNECE)
+   Eerste cijfer = primair gevaar, tweede/derde = bijkomend gevaar.
+   Verdubbeling van het cijfer = versterkt gevaar.
+   "X" voor de code = mag NIET in contact komen met water.
+   "0" als tweede cijfer = geen bijkomend gevaar.
+   ============================================================ */
+const KEMLER = {
+  /* Klasse 2 — gassen */
+  "20":  { title:"Verstikkend gas", desc:"Inert gas dat zuurstof verdringt. Zonder geur of kleur.",
+           leak:["Onmiddellijk verstikkingsgevaar in gesloten ruimtes.","Geen ontvlambaarheid, geen toxiciteit.","Het gas kan op laag punten of in gracht/kelder ophopen."],
+           steps:["Evacueer gesloten ruimtes.","Ventileren bovenwinds.","Niet betreden zonder ademlucht."] },
+  "22":  { title:"Diepgekoeld gas", desc:"Verstikkend gas in vloeibare staat onder zeer lage temperatuur.",
+           leak:["Onmiddellijke bevriezingsletsels bij contact met huid of ogen.","Bij verdamping verdringt het zuurstof — verstikkingsgevaar.","Gevaar voor brosbreuk van metalen door koude."],
+           steps:["Geen blote huid in de damp.","Bovenwinds blijven.","Niet aanraken (cryogeen)."] },
+  "223": { title:"Diepgekoeld brandbaar gas", desc:"Vloeibaar brandbaar gas onder lage temperatuur.",
+           leak:["Snelle verdamping — grote, brandbare gaswolk.","Kans op explosie bij ontstekingsbron.","Bevriezingsletsels bij contact."],
+           steps:["Alle ontstekingsbronnen weren.","Ruime evacuatieperimeter (≥300 m).","Bovenwinds blijven."] },
+  "225": { title:"Diepgekoeld oxiderend gas", desc:"Vloeibaar zuurstof of lachgas onder lage temperatuur.",
+           leak:["Versnelt brand sterk; zelfs niet-brandbare materialen kunnen ontbranden.","Bevriezingsletsels.","Olie/vet kan spontaan ontbranden in contact met de damp."],
+           steps:["Alle brandbare materialen verwijderen.","Geen olie/vet in de buurt.","Bovenwinds blijven."] },
+  "23":  { title:"Brandbaar gas", desc:"Onder druk samengeperst of vloeibaar brandbaar gas.",
+           leak:["Snelle vorming van een brandbare wolk.","Kans op vlamoverslag tot ver van het lek.","Risico op explosie in gesloten ruimte."],
+           steps:["Geen vlam, vonk of GSM in de buurt.","Evacueer in benedenwindse richting (≥300 m).","Geen schakelaars bedienen."] },
+  "238": { title:"Brandbaar en bijtend gas", desc:"Brandbaar gas dat tevens corrosief is.",
+           leak:["Brandbare wolk + bijtende dampen op de luchtwegen.","Lichaams- en oogletsels bij contact.","Kan metalen aantasten."],
+           steps:["Bovenwinds blijven, ademhaling beschermen.","Geen ontstekingsbronnen.","Wachten op hulpdiensten met persluchtmasker."] },
+  "239": { title:"Brandbaar gas — kan spontaan polymeriseren", desc:"Brandbaar gas met risico op heftige reactie.",
+           leak:["Naast brandgevaar: kans op spontane drukopbouw.","Gevaar voor verspringen van het tankvoertuig.","Brandbare wolk."],
+           steps:["Ruime perimeter (≥500 m) bij brand.","Geen ontstekingsbronnen.","Tank koelen op afstand."] },
+  "25":  { title:"Oxiderend gas", desc:"Gas dat verbranding versterkt (b.v. zuurstof).",
+           leak:["Materialen die normaal niet branden, kunnen plots heftig branden.","Olie of vet kan spontaan ontvlammen.","Kledij raakt sterker doordrenkt en blijft langer brandbaar."],
+           steps:["Alle brandbare materialen verwijderen.","Geen olie/vet/textiel in de buurt.","Bovenwinds blijven."] },
+  "26":  { title:"Giftig gas", desc:"Gas dat al in lage concentraties schadelijk of dodelijk is.",
+           leak:["Levensgevaarlijk inademen, ook op tientallen meters.","Kan reukloos zijn.","Trekt mee met de wind, blijft hangen op laag punten."],
+           steps:["Onmiddellijk bovenwinds verwijderen (≥300 m).","Niemand de gevarenzone in laten gaan.","Ramen en deuren sluiten in nabije gebouwen."] },
+  "263": { title:"Giftig én brandbaar gas", desc:"Gas dat zowel toxisch als ontvlambaar is.",
+           leak:["Dubbele dreiging: vergiftiging én ontploffing.","Vlamoverslag mogelijk tot ver van het lek.","Bij verbranding ontstaan extra giftige rookgassen."],
+           steps:["Ruime perimeter, bovenwinds (≥500 m).","Geen ontstekingsbronnen.","Niet zelf trachten te blussen."] },
+  "265": { title:"Giftig én oxiderend gas", desc:"Toxisch gas dat verbranding versterkt.",
+           leak:["Brand wordt heftiger door zuurstofverrijking.","Inademing levensgevaarlijk.","Brandbare materialen onmiddellijk weghouden."],
+           steps:["Bovenwinds, brede perimeter.","Geen brandbare stoffen in de buurt.","Wachten op hulpdiensten."] },
+  "268": { title:"Giftig én bijtend gas", desc:"Toxisch en corrosief gas (b.v. ammoniak, zoutzuurdamp).",
+           leak:["Bijtende dampen tasten ogen, neus en longen aan.","Inademing levensgevaarlijk.","Kan metalen en bouwmaterialen aantasten."],
+           steps:["Bovenwinds, oogspoeling bij contact.","Niet binnen de damp gaan zonder ademlucht.","Ramen en deuren in omgeving sluiten."] },
+  "28":  { title:"Bijtend gas", desc:"Corrosief gas dat slijmvliezen aantast.",
+           leak:["Brandwonden in luchtwegen en ogen.","Tast metalen aan; kan structuur verzwakken.","Bovenwinds verderdrijven."],
+           steps:["Bovenwinds blijven.","Bij contact: 15 min spoelen met water.","Niet inademen."] },
+
+  /* Klasse 3 — brandbare vloeistoffen */
+  "30":  { title:"Brandbare vloeistof (vlampunt 23–60 °C)", desc:"Bv. dieselolie, kerosine, stookolie.",
+           leak:["Plassen kunnen ontbranden door vonk of warmtebron.","Damp is zwaarder dan lucht en kan zich verspreiden tot een ontstekingsbron.","Bij brand: hete, zwarte rook."],
+           steps:["Geen vuur, geen GSM, geen voertuig starten.","Plas indammen, niet wegspoelen.","Blussen met schuim of poeder, géén water."] },
+  "323": { title:"Brandbare vloeistof — reageert met water (brandbaar gas)", desc:"In contact met water ontstaat ontvlambaar gas.",
+           leak:["Water op de plas verergert de zaak: brandbaar gas vrij.","Vlamuitbreiding mogelijk via riool of beek.","Hoge brandintensiteit."],
+           steps:["Géén water gebruiken.","Plas droog indammen (zand, aarde).","Bovenwinds blijven."] },
+  "X323":{ title:"Brandbare vloeistof — reageert hevig met water", desc:"Water leidt tot heftige reactie en vrijkomen van brandbaar gas.",
+           leak:["Heftige reactie bij contact met water of vocht.","Bluswater verergert het incident.","Brandbare gaswolk kan ver dragen."],
+           steps:["Strikt geen water; ook geen waterneveldraping.","Indammen met droog materiaal.","Vroeg evacueren."] },
+  "33":  { title:"Licht ontvlambare vloeistof (vlampunt < 23 °C)", desc:"Bv. benzine, aceton, ethanol.",
+           leak:["Damp is zwaarder dan lucht en kruipt langs grond, riool en kelder.","Vonk op afstand kan vlam terugslaan tot het lek.","Plas brandt fel met weinig zichtbare vlam."],
+           steps:["Onmiddellijk alle vlammen, vonken en motoren uit.","Riooldeksels afdichten, plas indammen.","Blussen met schuim of CO₂, géén water op de plas."] },
+  "333": { title:"Spontaan ontvlambare vloeistof", desc:"Pyrofore vloeistof: ontvlamt vanzelf in contact met lucht.",
+           leak:["Ontvlamt onmiddellijk bij blootstelling aan lucht.","Geen externe ontstekingsbron nodig.","Hete, snel groeiende brand."],
+           steps:["Niet benaderen.","Blussen met schuim/poeder, niet met water.","Ruime perimeter."] },
+  "X333":{ title:"Spontaan ontvlambare vloeistof — reageert hevig met water", desc:"Pyrofoor + heftige reactie met water.",
+           leak:["Spontane ontbranding bij contact met lucht.","Water verergert de reactie.","Onvoorspelbaar brandgedrag."],
+           steps:["Strikt geen water.","Op afstand blussen met droogpoeder.","Ruime perimeter, evacueer."] },
+  "336": { title:"Licht ontvlambare en giftige vloeistof", desc:"Brandgevaar én giftige damp.",
+           leak:["Damp is zwaarder dan lucht én giftig.","Bij brand komen extra toxische gassen vrij.","Bovenwindse evacuatie nodig."],
+           steps:["Bovenwinds, ≥150 m.","Geen vlam of vonk.","Niet inademen."] },
+  "338": { title:"Licht ontvlambare en bijtende vloeistof", desc:"Brand- én corrosief risico.",
+           leak:["Brandbare damp + bijtende plas.","Tast huid, ogen en metaal aan.","Riool besmetten."],
+           steps:["Geen ontstekingsbron.","Bij contact 15 min spoelen.","Plas indammen, niet wegspoelen."] },
+  "X338":{ title:"Licht ontvlambare, bijtende vloeistof — reageert met water", desc:"Brand, corrosie én reactie met water.",
+           leak:["Water op de plas verergert het incident.","Brandbare damp én bijtende vapor.","Snelle uitbreiding mogelijk."],
+           steps:["Géén water — ook niet om te koelen.","Indammen met droog zand of aarde.","Bovenwinds, ≥150 m."] },
+  "339": { title:"Licht ontvlambare vloeistof — kan spontaan polymeriseren", desc:"Brandbaar + risico op heftige polymerisatie (drukopbouw).",
+           leak:["Tank kan onvoorspelbaar drukopbouwen of barsten.","Hete, fel brandende vloeistof.","Mogelijk explosief verloop bij brand."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand.","Niet zelf benaderen."] },
+  "36":  { title:"Brandbare en giftige vloeistof", desc:"Vlampunt 23–60 °C, met toxische damp.",
+           leak:["Damp is zwaarder dan lucht en giftig.","Brand levert extra giftige rookgassen op.","Indringen in riool besmet ondergrond."],
+           steps:["Bovenwinds, ≥100 m.","Niet inademen.","Geen ontstekingsbron."] },
+  "362": { title:"Brandbaar, giftig — reageert met water", desc:"Brand- en gifgevaar; water verergert de zaak.",
+           leak:["Water op het product = giftige én brandbare gassen.","Niet wegspoelen.","Indammen droog."],
+           steps:["Geen water.","Bovenwinds blijven.","Niet inademen."] },
+  "X362":{ title:"Brandbaar, giftig — reageert hevig met water", desc:"Brand- en gifgevaar met heftige waterreactie.",
+           leak:["Heftige reactie bij contact met water of vocht.","Snelle vorming van giftige en brandbare gaswolken.","Onvoorspelbaar verloop."],
+           steps:["Strikt geen water.","Vroeg evacueren, ruime perimeter.","Wachten op hulpdiensten."] },
+  "368": { title:"Brandbaar, giftig en bijtend", desc:"Drievoudig gevaar: brand, gif en corrosie.",
+           leak:["Brandbare, giftige én bijtende damp.","Direct gevaar voor luchtwegen, huid en ogen.","Plas tast omgeving aan."],
+           steps:["Bovenwinds, ≥150 m.","Geen blote huid; geen inademing.","Geen vuur of vonk."] },
+  "38":  { title:"Brandbare en bijtende vloeistof", desc:"Brand- én corrosieve eigenschappen.",
+           leak:["Brandbare damp + bijtende plas.","Tast huid, ogen en metaal aan.","Riool besmetten."],
+           steps:["Geen ontstekingsbron.","Indammen, niet wegspoelen.","Bij huidcontact 15 min spoelen."] },
+  "382": { title:"Brandbaar, bijtend — reageert met water", desc:"Brand-, corrosie- én reactiviteitsgevaar.",
+           leak:["Water op de plas levert giftige/bijtende dampen.","Snelle uitbreiding mogelijk.","Niet wegspoelen."],
+           steps:["Géén water.","Indammen met droog materiaal.","Bovenwinds, ≥100 m."] },
+  "X382":{ title:"Brandbaar, bijtend — reageert hevig met water", desc:"Brand, corrosie + heftige waterreactie.",
+           leak:["Heftige reactie bij water of vocht.","Brandbare en bijtende dampen.","Onvoorspelbaar verloop."],
+           steps:["Strikt geen water.","Indammen droog, ruime perimeter.","Vroeg evacueren."] },
+  "39":  { title:"Brandbare vloeistof — kan spontaan polymeriseren", desc:"Brandbaar + risico op heftige polymerisatie.",
+           leak:["Tank kan plots drukopbouwen.","Hete brand, kans op uitbarsting.","Brandbare wolk."],
+           steps:["Ruime perimeter.","Tank koelen op afstand.","Niet benaderen."] },
+
+  /* Klasse 4 — brandbare vaste stoffen */
+  "40":  { title:"Brandbare vaste stof of zelfreactieve stof", desc:"Vaste stof die kan ontbranden of zichzelf ontleden.",
+           leak:["Kan vlam vatten door wrijving of warmte.","Sommige varianten ontleden onder warmte.","Stof kan zich verspreiden."],
+           steps:["Niet zelf trachten te verplaatsen.","Geen warmte of vonken.","Met droogpoeder of zand bedekken."] },
+  "423": { title:"Vaste stof — reageert met water (brandbaar gas)", desc:"Bij contact met water ontstaat brandbaar gas (vaak waterstof).",
+           leak:["Water op de stof = brandbaar gas vrij.","Plas of regen volstaat om reactie te starten.","Brand kan onvoorspelbaar verspreiden."],
+           steps:["Géén water.","Stof afdekken met droog zand.","Bovenwinds blijven."] },
+  "X423":{ title:"Vaste stof — reageert hevig met water", desc:"Heftige reactie met water; brandbaar gas vrij.",
+           leak:["Heftige reactie zelfs met luchtvocht.","Snelle vorming van brandbare gaswolk.","Mogelijk vlamuitbreiding."],
+           steps:["Strikt geen water.","Stof droog afdekken met zand of grit.","Vroeg evacueren."] },
+  "43":  { title:"Spontaan ontvlambare vaste stof", desc:"Pyrofore vaste stof — ontbrandt vanzelf in lucht.",
+           leak:["Ontbrandt zonder externe vonk.","Gevaar bij elke verstoring van de verpakking.","Hete brand."],
+           steps:["Niet aanraken.","Met inert poeder of zand afdekken.","Ruime perimeter."] },
+  "X432":{ title:"Spontaan ontvlambare vaste stof — reageert met water", desc:"Pyrofoor + heftige waterreactie.",
+           leak:["Spontane ontbranding én heftige reactie met water.","Onvoorspelbaar verloop.","Bluswater verergert."],
+           steps:["Strikt geen water.","Op afstand blussen met droogpoeder of zand.","Vroeg evacueren."] },
+  "44":  { title:"Brandbare vaste stof in gesmolten toestand (verhoogde temperatuur)", desc:"Gesmolten zwavel, asfalt enz.",
+           leak:["Hete plas (>100 °C); ernstige brandwonden bij contact.","Stoom bij water, kan plassen verspreiden.","Bij stolling moeilijke opruim."],
+           steps:["Niet betreden.","Geen waterstraal — kans op hete spatten.","Laten afkoelen, perimeter behouden."] },
+  "446": { title:"Brandbare vaste stof in gesmolten toestand, giftig", desc:"Gesmolten product + giftige damp.",
+           leak:["Hete plas + toxische damp.","Brandwonden + vergiftiging.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥150 m.","Niet inademen.","Wachten op hulpdiensten."] },
+  "46":  { title:"Brandbare of zelfreactieve vaste stof, giftig", desc:"Brand- en gifgevaar in vaste vorm.",
+           leak:["Stof of damp kan giftig zijn.","Brand levert giftige rook.","Verspreiding via wind mogelijk."],
+           steps:["Bovenwinds blijven.","Mond/neus afdekken indien geen masker.","Niet aanraken."] },
+  "462": { title:"Giftige vaste stof — reageert met water (giftig gas)", desc:"Bij water ontstaat giftig gas.",
+           leak:["Water op de stof = giftige gaswolk.","Lethaal in lage concentraties.","Niet wegspoelen."],
+           steps:["Géén water.","Bovenwinds, ≥300 m.","Stof droog indammen."] },
+  "X462":{ title:"Vaste stof die met water giftig gas vormt — heftige reactie", desc:"Snelle giftige gasvorming bij water.",
+           leak:["Heftige reactie zelfs met luchtvocht.","Giftige gaswolk verspreidt zich snel.","Lethaal voor mens en dier."],
+           steps:["Strikt geen water.","Bovenwinds, ruime perimeter (≥500 m).","Vroeg evacueren."] },
+  "48":  { title:"Brandbare of zelfreactieve vaste stof, bijtend", desc:"Brand- en corrosiegevaar.",
+           leak:["Tast huid en ogen aan.","Brand levert bijtende rook.","Stof verspreidt zich gemakkelijk."],
+           steps:["Niet aanraken.","Bovenwinds.","Bij contact 15 min spoelen."] },
+  "482": { title:"Bijtende vaste stof — reageert met water", desc:"Corrosief + waterreactief.",
+           leak:["Water op stof = bijtende dampen.","Tast metaal en huid aan.","Niet wegspoelen."],
+           steps:["Géén water.","Indammen met inert materiaal.","Bovenwinds, ≥100 m."] },
+  "X482":{ title:"Bijtende vaste stof — reageert hevig met water", desc:"Heftige reactie met water; corrosie.",
+           leak:["Heftige reactie en bijtende damp.","Tankoverloop kan riool aantasten.","Onvoorspelbaar verloop."],
+           steps:["Strikt geen water.","Op afstand droog afdekken.","Vroeg evacueren."] },
+
+  /* Klasse 5 — oxiderende stoffen / organische peroxiden */
+  "50":  { title:"Oxiderende stof", desc:"Versnelt brand bij contact met brandbare materialen.",
+           leak:["Materialen die normaal traag branden, ontvlammen plots.","Bij brand zeer hete, snelle ontwikkeling.","Sommige reageren met organisch materiaal."],
+           steps:["Brandbare materialen weghouden.","Verspreid product met veel water afkoelen indien geen X-prefix.","Bovenwinds blijven."] },
+  "539": { title:"Brandbaar organisch peroxide", desc:"Zelfontledend, brandbaar.",
+           leak:["Heftige zelfontleding mogelijk; ontploffing bij verwarming.","Niet stockeren in zon.","Brandbare wolk."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand met veel water.","Niet zelf benaderen."] },
+  "55":  { title:"Sterk oxiderende stof", desc:"Versterkt brand zeer fel.",
+           leak:["Bijna alles in de buurt kan plots branden.","Olie, vet of textiel kan spontaan ontvlammen.","Heftige brand bij contact met organisch materiaal."],
+           steps:["Alle brandbare materialen verwijderen.","Geen olie, geen vet, geen organisch materiaal.","Bovenwinds blijven."] },
+  "556": { title:"Sterk oxiderend en giftig", desc:"Versterkt brand én is toxisch.",
+           leak:["Toxische damp én brandverergerend.","Olie en organisch materiaal kunnen ontvlammen.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Brandbare materialen weg.","Niet inademen."] },
+  "558": { title:"Sterk oxiderend en bijtend", desc:"Brandverergerend + corrosief.",
+           leak:["Tast huid en metaal aan.","Versnelt elke brand.","Riool besmetten."],
+           steps:["Brandbare materialen weg.","Niet aanraken.","Bovenwinds."] },
+  "559": { title:"Sterk oxiderend — kan spontaan polymeriseren", desc:"Brandverergerend + risico op heftige reactie.",
+           leak:["Onvoorspelbaar drukgedrag in tank.","Bij brand zeer fel.","Brandbare materialen onmiddellijk weg."],
+           steps:["Ruime perimeter.","Tank afkoelen op afstand.","Niet benaderen."] },
+  "56":  { title:"Oxiderende en giftige stof", desc:"Brandverergerend + toxisch.",
+           leak:["Toxische damp + brandverergerend.","Bij brand giftige rook.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Niet inademen.","Brandbare materialen weg."] },
+  "568": { title:"Oxiderend, giftig en bijtend", desc:"Drievoudig gevaar.",
+           leak:["Toxische, bijtende dampen + brandverergerend.","Brandwonden, vergiftiging, brand.","Heftig verloop bij ongeval."],
+           steps:["Bovenwinds, ≥300 m.","Niet aanraken, niet inademen.","Wachten op hulpdiensten."] },
+  "58":  { title:"Oxiderende en bijtende stof", desc:"Brandverergerend + corrosief.",
+           leak:["Tast huid, ogen, metaal aan.","Versnelt elke brand.","Niet wegspoelen."],
+           steps:["Niet aanraken.","Brandbare materialen weg.","Bovenwinds."] },
+  "59":  { title:"Oxiderende stof die kan polymeriseren", desc:"Brandverergerend + risico op drukopbouw.",
+           leak:["Onvoorspelbaar gedrag in tank.","Heftige brand bij ontsteking.","Brandbare materialen weg."],
+           steps:["Ruime perimeter.","Tank afkoelen op afstand.","Niet benaderen."] },
+
+  /* Klasse 6 — toxische stoffen */
+  "60":  { title:"Giftige of schadelijke stof", desc:"Schadelijk bij inademen, contact of inslikken.",
+           leak:["Damp of stof kan toxisch zijn op afstand.","Symptomen soms vertraagd.","Riool besmetten."],
+           steps:["Bovenwinds blijven.","Niet inademen.","Plas indammen, niet wegspoelen."] },
+  "606": { title:"Besmettelijke stof", desc:"Bevat ziektekiemen (b.v. medische monsters).",
+           leak:["Risico op infectie bij direct contact of via aerosolen.","Niet zelf opruimen.","Wachten op gespecialiseerde dienst."],
+           steps:["Niet aanraken, niet inademen.","Perimeter afzetten.","Hulpdiensten informeren over UN&#8209;nummer."] },
+  "623": { title:"Giftige vloeistof — reageert met water (brandbaar gas)", desc:"Toxisch + waterreactief.",
+           leak:["Water op product = brandbaar gas + giftige damp.","Niet wegspoelen.","Bovenwindse evacuatie."],
+           steps:["Géén water.","Indammen droog.","Bovenwinds, ≥150 m."] },
+  "63":  { title:"Giftige en brandbare vloeistof (vlampunt 23–60 °C)", desc:"Toxisch + brandbaar.",
+           leak:["Damp is giftig én brandbaar.","Brand levert extra toxische rook.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥100 m.","Geen ontstekingsbron.","Niet inademen."] },
+  "638": { title:"Giftige, brandbare en bijtende vloeistof", desc:"Drievoudig gevaar in vloeistof.",
+           leak:["Bijtende, brandbare, giftige damp.","Brand- én contactgevaar.","Riool besmetten."],
+           steps:["Bovenwinds, ≥150 m.","Niet aanraken, niet inademen.","Geen vuur."] },
+  "639": { title:"Giftige en brandbare vloeistof — kan polymeriseren", desc:"Toxisch, brandbaar + risico op heftige reactie.",
+           leak:["Drukopbouw in tank mogelijk.","Heftige brand bij ontsteking.","Bovenwindse evacuatie."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand.","Niet benaderen."] },
+  "64":  { title:"Giftige en brandbare vaste stof", desc:"Toxisch + brandbaar in vaste vorm.",
+           leak:["Stof kan toxische damp afgeven.","Brand levert giftige rook.","Bovenwindse evacuatie."],
+           steps:["Niet aanraken.","Bovenwinds.","Mond/neus afdekken indien geen masker."] },
+  "642": { title:"Giftige vaste stof — reageert met water", desc:"Toxisch + waterreactief.",
+           leak:["Water op stof = giftige damp.","Niet wegspoelen.","Bovenwindse evacuatie."],
+           steps:["Géén water.","Indammen droog.","Bovenwinds, ≥150 m."] },
+  "65":  { title:"Giftig en oxiderend", desc:"Toxisch + brandverergerend.",
+           leak:["Toxische damp + brand kan plots fel worden.","Brandbare materialen weghouden.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Niet inademen.","Brandbare materialen weg."] },
+  "66":  { title:"Zeer giftige stof", desc:"Levensgevaarlijk bij minimale blootstelling.",
+           leak:["Lethaal in lage concentraties.","Damp kan grote afstanden afleggen.","Symptomen kunnen onmiddellijk zijn."],
+           steps:["Onmiddellijk bovenwinds, ≥500 m.","Niemand de zone in laten gaan.","Ramen en deuren in nabije gebouwen sluiten."] },
+  "663": { title:"Zeer giftig en brandbaar (vlampunt 23–60 °C)", desc:"Levensgevaarlijk + brandbaar.",
+           leak:["Lethaal + brandbare damp.","Bij brand zeer toxische rook.","Bovenwindse evacuatie noodzakelijk."],
+           steps:["Onmiddellijk bovenwinds, ≥500 m.","Geen ontstekingsbron.","Niet inademen."] },
+  "664": { title:"Zeer giftige en brandbare vaste stof", desc:"Lethaal + brandbaar in vaste vorm.",
+           leak:["Stof of damp lethaal.","Brand levert zeer toxische rook.","Bovenwindse evacuatie."],
+           steps:["Onmiddellijk bovenwinds, ≥500 m.","Niet aanraken, niet inademen.","Wachten op hulpdiensten."] },
+  "665": { title:"Zeer giftig en oxiderend", desc:"Lethaal + brandverergerend.",
+           leak:["Lethaal + brand kan zeer hevig worden.","Brandbare materialen onmiddellijk weg.","Bovenwindse evacuatie."],
+           steps:["Onmiddellijk bovenwinds, ≥500 m.","Brandbare materialen weghouden.","Niet inademen."] },
+  "668": { title:"Zeer giftig en bijtend", desc:"Lethaal + corrosief.",
+           leak:["Lethale, bijtende damp.","Snelle aantasting van huid en luchtwegen.","Niet aanraken."],
+           steps:["Onmiddellijk bovenwinds, ≥500 m.","Niet aanraken, niet inademen.","Wachten op hulpdiensten."] },
+  "X668":{ title:"Zeer giftig en bijtend — reageert hevig met water", desc:"Lethaal, corrosief + waterreactief.",
+           leak:["Heftige waterreactie + lethale damp.","Snelle vorming van bijtende, giftige wolk.","Onvoorspelbaar verloop."],
+           steps:["Strikt geen water.","Onmiddellijk bovenwinds, ≥500 m.","Vroeg evacueren."] },
+  "669": { title:"Zeer giftig — kan spontaan polymeriseren", desc:"Lethaal + risico op heftige reactie.",
+           leak:["Drukopbouw in tank mogelijk.","Lethale damp in geval van uitbarsting.","Bovenwindse evacuatie."],
+           steps:["Ruime perimeter (≥500 m).","Tank koelen op afstand.","Niet benaderen."] },
+  "68":  { title:"Giftig en bijtend", desc:"Toxisch + corrosief.",
+           leak:["Bijtende, giftige damp.","Brandwonden + vergiftiging mogelijk.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥150 m.","Niet aanraken.","Niet inademen."] },
+  "69":  { title:"Giftig — kan spontaan polymeriseren", desc:"Toxisch + risico op heftige reactie.",
+           leak:["Drukopbouw mogelijk in tank.","Heftige reactie bij brand.","Bovenwindse evacuatie."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand.","Niet benaderen."] },
+
+  /* Klasse 7 — radioactief */
+  "70":  { title:"Radioactieve stof", desc:"Stoof die ioniserende straling uitzendt.",
+           leak:["Stralingsgevaar; afstand vermindert dosis.","Eventueel ook chemisch toxisch.","Verspreiding via stof of vloeistof."],
+           steps:["Onmiddellijk afstand nemen (≥100 m).","Bovenwinds blijven.","Wacht op gespecialiseerde dienst (FANC)."] },
+  "72":  { title:"Radioactief gas", desc:"Straling + gasvorm.",
+           leak:["Snelle verspreiding via lucht.","Verstikking en straling tegelijk.","Hoge dosis dichtbij het lek."],
+           steps:["Onmiddellijk bovenwinds, ≥300 m.","Niet betreden.","Wacht op FANC/hulpdiensten."] },
+  "723": { title:"Radioactief én brandbaar gas", desc:"Straling + ontvlambaar gas.",
+           leak:["Straling + brandbare wolk.","Bij brand verspreiding van radioactief materiaal.","Onvoorspelbaar verloop."],
+           steps:["Bovenwinds, ≥500 m.","Geen ontstekingsbron.","Wacht op specialisten."] },
+  "73":  { title:"Radioactieve, brandbare vloeistof (vlampunt < 60 °C)", desc:"Straling + brandbaar.",
+           leak:["Brand verspreidt radioactief materiaal.","Plas geeft beide gevaren.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Geen ontstekingsbron.","Wacht op specialisten."] },
+  "74":  { title:"Radioactieve, brandbare vaste stof", desc:"Straling + brandbaar in vaste vorm.",
+           leak:["Brand verspreidt radioactief materiaal.","Stof kan inhalatiedosis veroorzaken.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Niet aanraken.","Wacht op specialisten."] },
+  "75":  { title:"Radioactief en oxiderend", desc:"Straling + brandverergerend.",
+           leak:["Brand kan zeer hevig worden.","Radioactieve verspreiding bij brand.","Brandbare materialen weghouden."],
+           steps:["Bovenwinds, ≥200 m.","Brandbare materialen weg.","Wacht op specialisten."] },
+  "76":  { title:"Radioactief en giftig", desc:"Straling + chemisch toxisch.",
+           leak:["Dubbele dreiging: chemische én stralingsblootstelling.","Symptomen kunnen vertraagd zijn.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥300 m.","Niet inademen, niet aanraken.","Wacht op specialisten."] },
+  "78":  { title:"Radioactief en bijtend", desc:"Straling + corrosief.",
+           leak:["Bijtende werking + straling.","Brandwonden mogelijk.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Niet aanraken.","Wacht op specialisten."] },
+
+  /* Klasse 8 — bijtende stoffen */
+  "80":  { title:"Bijtende stof", desc:"Tast huid, ogen en metaal aan.",
+           leak:["Brandwonden bij contact.","Damp kan luchtwegen aantasten.","Verergert bij hitte."],
+           steps:["Bovenwinds blijven.","Bij contact 15 min met veel water spoelen.","Plas indammen."] },
+  "X80": { title:"Bijtende stof — reageert hevig met water", desc:"Corrosief + heftige waterreactie.",
+           leak:["Water op product = bijtende damp + heftige reactie.","Snelle uitbreiding mogelijk.","Niet wegspoelen."],
+           steps:["Strikt geen water.","Indammen droog.","Bovenwinds blijven."] },
+  "823": { title:"Bijtende vloeistof — reageert met water (brandbaar gas)", desc:"Corrosief + brandbaar gas bij water.",
+           leak:["Water op plas = brandbaar gas + bijtende damp.","Niet wegspoelen.","Bovenwindse evacuatie."],
+           steps:["Géén water.","Indammen droog.","Bovenwinds, ≥100 m."] },
+  "83":  { title:"Bijtende en brandbare vloeistof (vlampunt 23–60 °C)", desc:"Corrosief + brandbaar.",
+           leak:["Bijtende én brandbare damp.","Brandwonden + brand.","Riool besmetten."],
+           steps:["Geen vuur.","Bovenwinds, ≥100 m.","Plas indammen."] },
+  "X83": { title:"Bijtende, brandbare vloeistof — reageert met water", desc:"Corrosief, brandbaar + waterreactief.",
+           leak:["Water verergert het incident.","Bijtende, brandbare damp.","Snelle uitbreiding mogelijk."],
+           steps:["Strikt geen water.","Indammen droog.","Bovenwinds, ≥100 m."] },
+  "836": { title:"Bijtende, brandbare en giftige vloeistof", desc:"Drievoudig gevaar.",
+           leak:["Brandwonden, vergiftiging én brand.","Damp giftig en bijtend.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Niet aanraken, niet inademen.","Geen vuur."] },
+  "838": { title:"Bijtende, brandbare en zeer bijtende vloeistof", desc:"Versterkt corrosief + brandbaar.",
+           leak:["Zeer agressieve damp en plas.","Brand- en contactgevaar.","Riool zwaar besmetten."],
+           steps:["Bovenwinds, ≥150 m.","Niet aanraken.","Geen ontstekingsbron."] },
+  "839": { title:"Bijtende, brandbare vloeistof — kan polymeriseren", desc:"Corrosief, brandbaar + polymerisatierisico.",
+           leak:["Drukopbouw in tank mogelijk.","Heftige brand bij ontsteking.","Bovenwindse evacuatie."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand.","Niet benaderen."] },
+  "X839":{ title:"Bijtende, brandbare vloeistof — polymerisatie + reageert met water", desc:"Combinatie van alle risico's.",
+           leak:["Onvoorspelbaar verloop.","Water verergert reactie.","Heftige drukopbouw mogelijk."],
+           steps:["Strikt geen water.","Ruime perimeter (≥500 m).","Vroeg evacueren."] },
+  "84":  { title:"Bijtende, brandbare vaste stof", desc:"Corrosief + brandbaar in vaste vorm.",
+           leak:["Stof kan brand veroorzaken bij wrijving.","Tast huid en metaal aan.","Niet aanraken."],
+           steps:["Bovenwinds blijven.","Met inert poeder afdekken.","Niet wegspoelen."] },
+  "842": { title:"Bijtende vaste stof — reageert met water (brandbaar gas)", desc:"Corrosief + waterreactief.",
+           leak:["Water op stof = bijtende én brandbare wolk.","Niet wegspoelen.","Bovenwindse evacuatie."],
+           steps:["Géén water.","Indammen droog.","Bovenwinds blijven."] },
+  "85":  { title:"Bijtend en oxiderend", desc:"Corrosief + brandverergerend.",
+           leak:["Tast huid en metaal aan.","Versnelt elke brand.","Brandbare materialen weg."],
+           steps:["Niet aanraken.","Brandbare materialen weg.","Bovenwinds."] },
+  "856": { title:"Bijtend, oxiderend en giftig", desc:"Drievoudig gevaar.",
+           leak:["Bijtende, giftige damp + brandverergerend.","Brandwonden + vergiftiging.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥300 m.","Niet aanraken, niet inademen.","Brandbare materialen weg."] },
+  "86":  { title:"Bijtend en giftig", desc:"Corrosief + toxisch.",
+           leak:["Bijtende én giftige damp.","Brandwonden + vergiftiging.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥150 m.","Niet aanraken, niet inademen.","Plas indammen."] },
+  "88":  { title:"Sterk bijtende stof", desc:"Zeer agressief; tast snel huid en metaal aan.",
+           leak:["Onmiddellijke brandwonden bij contact.","Damp tast luchtwegen aan.","Reageert met veel materialen."],
+           steps:["Bovenwinds, ≥150 m.","Bij contact onmiddellijk 15 min spoelen.","Plas indammen, niet wegspoelen."] },
+  "X88": { title:"Sterk bijtend — reageert hevig met water", desc:"Zeer corrosief + heftige waterreactie.",
+           leak:["Heftige reactie met water of vocht.","Bijtende, soms giftige damp.","Snelle uitbreiding mogelijk."],
+           steps:["Strikt geen water.","Indammen droog.","Bovenwinds, ≥150 m."] },
+  "883": { title:"Sterk bijtend en brandbaar (vlampunt 23–60 °C)", desc:"Zeer corrosief + brandbaar.",
+           leak:["Brandwonden + brand.","Damp bijtend en brandbaar.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥200 m.","Geen vuur.","Niet aanraken."] },
+  "884": { title:"Sterk bijtende, brandbare vaste stof", desc:"Zeer corrosief + brandbaar in vaste vorm.",
+           leak:["Stof kan brand veroorzaken.","Tast huid en metaal aan.","Niet aanraken."],
+           steps:["Bovenwinds.","Met inert poeder afdekken.","Niet wegspoelen."] },
+  "885": { title:"Sterk bijtend en oxiderend", desc:"Zeer corrosief + brandverergerend.",
+           leak:["Brand wordt zeer hevig.","Brandwonden bij contact.","Brandbare materialen weg."],
+           steps:["Bovenwinds, ≥200 m.","Niet aanraken.","Brandbare materialen weg."] },
+  "886": { title:"Sterk bijtend en giftig", desc:"Zeer corrosief + toxisch.",
+           leak:["Bijtende, giftige damp.","Brandwonden + vergiftiging.","Bovenwindse evacuatie."],
+           steps:["Bovenwinds, ≥300 m.","Niet aanraken, niet inademen.","Wacht op hulpdiensten."] },
+  "X886":{ title:"Sterk bijtend, giftig — reageert hevig met water", desc:"Combinatie van corrosie, gif en waterreactie.",
+           leak:["Heftige reactie met water of vocht.","Snelle vorming van giftige bijtende wolk.","Onvoorspelbaar verloop."],
+           steps:["Strikt geen water.","Bovenwinds, ≥500 m.","Vroeg evacueren."] },
+  "89":  { title:"Bijtend — kan spontaan polymeriseren", desc:"Corrosief + risico op heftige reactie.",
+           leak:["Drukopbouw in tank mogelijk.","Heftige reactie bij brand.","Bovenwindse evacuatie."],
+           steps:["Ruime perimeter (≥300 m).","Tank koelen op afstand.","Niet benaderen."] },
+
+  /* Klasse 9 — diversen */
+  "90":  { title:"Milieugevaarlijk; diverse gevaarlijke stoffen", desc:"Stof gevaarlijk voor mens en omgeving (water, bodem).",
+           leak:["Mogelijk schadelijk voor waterleven of milieu.","Niet altijd direct gevaarlijk voor mens.","Riool en grondwater beschermen."],
+           steps:["Plas indammen, niet wegspoelen.","Bovenwinds blijven.","Hulpdiensten waarschuwen voor milieurisico."] },
+  "99":  { title:"Diverse stof bij verhoogde temperatuur", desc:"Vervoerd in hete toestand (b.v. asfalt, gesmolten zwavel).",
+           leak:["Hete plas — ernstige brandwonden bij contact.","Stoom bij water, kans op spatten.","Bij stolling moeilijke opruim."],
+           steps:["Niet betreden.","Geen waterstraal — kans op hete spatten.","Laten afkoelen."] }
+};
+
+
+/* ============================================================
+   UN-nummers — ~330 meest voorkomende stoffen op de Belgische/EU wegen
+   { name, klasse (ADR-klasse), state, note? }
+   ============================================================ */
+const UN = {
+  /* Gassen — klasse 2 */
+  "1001":{name:"Acetyleen, opgelost",klasse:"2",state:"gas",note:"Brandbaar, drukfles met aceton/DMF; trillingen vermijden."},
+  "1002":{name:"Lucht, samengeperst",klasse:"2",state:"gas"},
+  "1003":{name:"Lucht, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof",note:"Cryogeen; bevriezingsletsels."},
+  "1005":{name:"Ammoniak, watervrij",klasse:"2",state:"gas",note:"Bijtende, prikkelende stank; lager dan 0,5% al gevaarlijk inademen."},
+  "1006":{name:"Argon, samengeperst",klasse:"2",state:"gas"},
+  "1008":{name:"Boortrifluoride",klasse:"2",state:"gas",note:"Vormt zoutzuurdamp met vocht."},
+  "1010":{name:"Butadieen, gestabiliseerd",klasse:"2",state:"gas"},
+  "1011":{name:"Butaan",klasse:"2",state:"gas"},
+  "1012":{name:"Butyleen",klasse:"2",state:"gas"},
+  "1013":{name:"Kooldioxide (CO₂)",klasse:"2",state:"gas",note:"Verstikkend in lage punten en kelders."},
+  "1016":{name:"Koolmonoxide, samengeperst",klasse:"2",state:"gas",note:"Kleur- en reukloos, zeer giftig."},
+  "1017":{name:"Chloor",klasse:"2",state:"gas",note:"Geelgroen, doordringende geur, levensgevaarlijk."},
+  "1018":{name:"Chloordifluoromethaan (R 22)",klasse:"2",state:"gas"},
+  "1023":{name:"Stadsgas, samengeperst",klasse:"2",state:"gas"},
+  "1026":{name:"Cyanogeen",klasse:"2",state:"gas",note:"Zeer giftig."},
+  "1028":{name:"Dichloordifluoromethaan (R 12)",klasse:"2",state:"gas"},
+  "1030":{name:"1,1-difluoorethaan (R 152a)",klasse:"2",state:"gas"},
+  "1032":{name:"Dimethylamine, watervrij",klasse:"2",state:"gas",note:"Vissige geur."},
+  "1033":{name:"Dimethylether",klasse:"2",state:"gas"},
+  "1035":{name:"Ethaan",klasse:"2",state:"gas"},
+  "1036":{name:"Ethylamine",klasse:"2",state:"gas"},
+  "1037":{name:"Ethylchloride",klasse:"2",state:"gas"},
+  "1038":{name:"Ethyleen, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "1040":{name:"Ethyleenoxide",klasse:"2",state:"gas",note:"Brandbaar, giftig, kankerverwekkend."},
+  "1045":{name:"Fluor, samengeperst",klasse:"2",state:"gas",note:"Zeer reactief, zeer giftig."},
+  "1046":{name:"Helium, samengeperst",klasse:"2",state:"gas"},
+  "1048":{name:"Waterstofbromide, watervrij",klasse:"2",state:"gas"},
+  "1049":{name:"Waterstof, samengeperst",klasse:"2",state:"gas",note:"Zeer brandbaar; vlam quasi onzichtbaar."},
+  "1050":{name:"Waterstofchloride, watervrij",klasse:"2",state:"gas"},
+  "1051":{name:"Waterstofcyanide (blauwzuur), gestabiliseerd",klasse:"6.1",state:"vloeistof",note:"Levensgevaarlijk; bittermandelgeur."},
+  "1052":{name:"Waterstoffluoride, watervrij",klasse:"8",state:"gas",note:"Zeer bijtend, zeer giftig; tast bot aan."},
+  "1053":{name:"Waterstofsulfide (H₂S)",klasse:"2",state:"gas",note:"Rotte-eierengeur — verlamt reukzin snel."},
+  "1055":{name:"Isobutyleen",klasse:"2",state:"gas"},
+  "1060":{name:"Methylacetyleen-/propadieenmengsel, gestabiliseerd",klasse:"2",state:"gas"},
+  "1061":{name:"Methylamine, watervrij",klasse:"2",state:"gas"},
+  "1062":{name:"Methylbromide",klasse:"2",state:"gas",note:"Reukloos, zeer giftig."},
+  "1063":{name:"Methylchloride (R 40)",klasse:"2",state:"gas"},
+  "1064":{name:"Methylmercaptaan",klasse:"2",state:"gas",note:"Sterke kool/uierachtige geur."},
+  "1066":{name:"Stikstof, samengeperst",klasse:"2",state:"gas",note:"Verstikkend in gesloten ruimtes."},
+  "1067":{name:"Distikstoftetroxide",klasse:"2",state:"gas",note:"Bruine giftige damp."},
+  "1070":{name:"Distikstofmonoxide (lachgas)",klasse:"2",state:"gas",note:"Versterkt brand."},
+  "1072":{name:"Zuurstof, samengeperst",klasse:"2",state:"gas",note:"Versterkt brand sterk; geen olie/vet."},
+  "1073":{name:"Zuurstof, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof",note:"Cryogeen + brandverergerend."},
+  "1075":{name:"LPG (vloeibaar gemaakte petroleumgassen)",klasse:"2",state:"gas",note:"Zwaarder dan lucht; kruipt in laagten en kelders."},
+  "1076":{name:"Fosgeen",klasse:"2",state:"gas",note:"Zeer giftig (chemisch wapen historisch); hooi-/grasgeur."},
+  "1077":{name:"Propyleen",klasse:"2",state:"gas"},
+  "1078":{name:"Koelmiddel, n.a.s.",klasse:"2",state:"gas"},
+  "1079":{name:"Zwaveldioxide",klasse:"2",state:"gas",note:"Zeer prikkelend voor luchtwegen."},
+  "1080":{name:"Zwavelhexafluoride",klasse:"2",state:"gas"},
+  "1086":{name:"Vinylchloride, gestabiliseerd",klasse:"2",state:"gas",note:"Brandbaar, kankerverwekkend."},
+  "1088":{name:"Acetal",klasse:"3",state:"vloeistof"},
+  "1089":{name:"Acetaldehyde",klasse:"3",state:"vloeistof"},
+  "1090":{name:"Aceton",klasse:"3",state:"vloeistof",note:"Sterk brandbaar, oplosmiddel."},
+  "1091":{name:"Acetonoliën",klasse:"3",state:"vloeistof"},
+  "1092":{name:"Acroleïne, gestabiliseerd",klasse:"6.1",state:"vloeistof",note:"Zeer giftig, traanverwekkend."},
+  "1093":{name:"Acrylonitril, gestabiliseerd",klasse:"3",state:"vloeistof",note:"Brandbaar én zeer giftig."},
+  "1098":{name:"Allylalcohol",klasse:"6.1",state:"vloeistof"},
+  "1100":{name:"Allylchloride",klasse:"3",state:"vloeistof"},
+  "1104":{name:"Amylacetaten",klasse:"3",state:"vloeistof"},
+  "1105":{name:"Pentanolen",klasse:"3",state:"vloeistof"},
+  "1106":{name:"Amylaminen",klasse:"3",state:"vloeistof"},
+  "1108":{name:"1-penteen",klasse:"3",state:"vloeistof"},
+  "1114":{name:"Benzeen",klasse:"3",state:"vloeistof",note:"Brandbaar, kankerverwekkend."},
+  "1120":{name:"Butanolen",klasse:"3",state:"vloeistof"},
+  "1123":{name:"Butylacetaten",klasse:"3",state:"vloeistof"},
+  "1125":{name:"n-butylamine",klasse:"3",state:"vloeistof"},
+  "1129":{name:"Butyraldehyde",klasse:"3",state:"vloeistof"},
+  "1131":{name:"Koolstofdisulfide (CS₂)",klasse:"3",state:"vloeistof",note:"Extreem laag vlampunt; ontvlamt op heet oppervlak."},
+  "1133":{name:"Lijm met brandbaar oplosmiddel",klasse:"3",state:"vloeistof"},
+  "1134":{name:"Chloorbenzeen",klasse:"3",state:"vloeistof"},
+  "1135":{name:"Ethyleenchloorhydrine",klasse:"6.1",state:"vloeistof"},
+  "1136":{name:"Steenkoolteer-distillaten, brandbaar",klasse:"3",state:"vloeistof"},
+  "1139":{name:"Coatingoplossing",klasse:"3",state:"vloeistof"},
+  "1145":{name:"Cyclohexaan",klasse:"3",state:"vloeistof"},
+  "1146":{name:"Cyclopentaan",klasse:"3",state:"vloeistof"},
+  "1148":{name:"Diacetonalcohol",klasse:"3",state:"vloeistof"},
+  "1150":{name:"1,2-dichlooretheen",klasse:"3",state:"vloeistof"},
+  "1154":{name:"Diethylamine",klasse:"3",state:"vloeistof"},
+  "1155":{name:"Diethylether",klasse:"3",state:"vloeistof",note:"Extreem brandbaar; zware damp."},
+  "1156":{name:"Diethylketon",klasse:"3",state:"vloeistof"},
+  "1158":{name:"Diisopropylamine",klasse:"3",state:"vloeistof"},
+  "1159":{name:"Diisopropylether",klasse:"3",state:"vloeistof"},
+  "1160":{name:"Dimethylamine, in oplossing",klasse:"3",state:"vloeistof"},
+  "1163":{name:"Dimethylhydrazine",klasse:"6.1",state:"vloeistof"},
+  "1164":{name:"Dimethylsulfide",klasse:"3",state:"vloeistof"},
+  "1165":{name:"Dioxaan",klasse:"3",state:"vloeistof"},
+  "1170":{name:"Ethanol of ethanoloplossing",klasse:"3",state:"vloeistof"},
+  "1171":{name:"Ethyleenglycol-monoethylether",klasse:"3",state:"vloeistof"},
+  "1173":{name:"Ethylacetaat",klasse:"3",state:"vloeistof"},
+  "1175":{name:"Ethylbenzeen",klasse:"3",state:"vloeistof"},
+  "1184":{name:"Ethyleendichloride",klasse:"3",state:"vloeistof"},
+  "1188":{name:"Ethyleenglycol-monomethylether",klasse:"3",state:"vloeistof"},
+  "1190":{name:"Ethylformiaat",klasse:"3",state:"vloeistof"},
+  "1193":{name:"Ethylmethylketon (MEK)",klasse:"3",state:"vloeistof"},
+  "1198":{name:"Formaldehyde-oplossing, brandbaar",klasse:"3",state:"vloeistof"},
+  "1202":{name:"Diesel / Gasolie / Lichte stookolie",klasse:"3",state:"vloeistof",note:"Brandt langzaam maar damp ophopen mogelijk in tank/lager punt."},
+  "1203":{name:"Benzine / Motorbrandstof",klasse:"3",state:"vloeistof",note:"Damp zwaarder dan lucht; vlam kan terugslaan over tientallen meters."},
+  "1206":{name:"Heptaan",klasse:"3",state:"vloeistof"},
+  "1208":{name:"Hexaan",klasse:"3",state:"vloeistof"},
+  "1210":{name:"Drukinkt, brandbaar",klasse:"3",state:"vloeistof"},
+  "1212":{name:"Isobutanol",klasse:"3",state:"vloeistof"},
+  "1213":{name:"Isobutylacetaat",klasse:"3",state:"vloeistof"},
+  "1218":{name:"Isopreen, gestabiliseerd",klasse:"3",state:"vloeistof"},
+  "1219":{name:"Isopropanol (IPA)",klasse:"3",state:"vloeistof"},
+  "1220":{name:"Isopropylacetaat",klasse:"3",state:"vloeistof"},
+  "1221":{name:"Isopropylamine",klasse:"3",state:"vloeistof"},
+  "1223":{name:"Kerosine",klasse:"3",state:"vloeistof"},
+  "1228":{name:"Mercaptanen, brandbaar, giftig",klasse:"3",state:"vloeistof"},
+  "1230":{name:"Methanol",klasse:"3",state:"vloeistof",note:"Giftig — kan blindheid veroorzaken."},
+  "1231":{name:"Methylacetaat",klasse:"3",state:"vloeistof"},
+  "1245":{name:"Methylisobutylketon",klasse:"3",state:"vloeistof"},
+  "1247":{name:"Methylmethacrylaat-monomeer, gestabiliseerd",klasse:"3",state:"vloeistof"},
+  "1259":{name:"Nikkeltetracarbonyl",klasse:"6.1",state:"vloeistof",note:"Zeer giftig + brandbaar."},
+  "1261":{name:"Nitromethaan",klasse:"3",state:"vloeistof"},
+  "1262":{name:"Octaan",klasse:"3",state:"vloeistof"},
+  "1263":{name:"Verf",klasse:"3",state:"vloeistof"},
+  "1265":{name:"Pentanen",klasse:"3",state:"vloeistof"},
+  "1267":{name:"Ruwe aardolie",klasse:"3",state:"vloeistof"},
+  "1268":{name:"Aardoliedistillaten / Aardolieproducten n.a.s.",klasse:"3",state:"vloeistof"},
+  "1270":{name:"Aardolieproducten",klasse:"3",state:"vloeistof"},
+  "1274":{name:"n-propanol",klasse:"3",state:"vloeistof"},
+  "1275":{name:"Propionaldehyde",klasse:"3",state:"vloeistof"},
+  "1276":{name:"n-propylacetaat",klasse:"3",state:"vloeistof"},
+  "1280":{name:"Propyleenoxide",klasse:"3",state:"vloeistof"},
+  "1282":{name:"Pyridine",klasse:"3",state:"vloeistof"},
+  "1289":{name:"Natriummethylaat in alcohol",klasse:"3",state:"vloeistof"},
+  "1294":{name:"Tolueen",klasse:"3",state:"vloeistof"},
+  "1295":{name:"Trichloorsilaan",klasse:"4.3",state:"vloeistof",note:"Reageert hevig met water → zoutzuur en waterstof."},
+  "1296":{name:"Triethylamine",klasse:"3",state:"vloeistof"},
+  "1299":{name:"Terpentijn",klasse:"3",state:"vloeistof"},
+  "1300":{name:"Terpentijnvervanger",klasse:"3",state:"vloeistof"},
+  "1301":{name:"Vinylacetaat, gestabiliseerd",klasse:"3",state:"vloeistof"},
+  "1307":{name:"Xyleen",klasse:"3",state:"vloeistof"},
+  "1334":{name:"Naftaleen, ruw of gezuiverd",klasse:"4.1",state:"vaste stof"},
+  "1350":{name:"Zwavel",klasse:"4.1",state:"vaste stof",note:"Bij brand: SO₂-rook."},
+  "1361":{name:"Houtskool / dierskool",klasse:"4.2",state:"vaste stof"},
+  "1381":{name:"Witte/gele fosfor, droog of onder water",klasse:"4.2",state:"vaste stof",note:"Spontaan ontvlambaar in lucht; onder water bewaren."},
+  "1396":{name:"Aluminiumpoeder, ongecoat",klasse:"4.3",state:"vaste stof"},
+  "1402":{name:"Calciumcarbide",klasse:"4.3",state:"vaste stof",note:"Met water → acetyleen (brandbaar)."},
+  "1403":{name:"Calciumcyanamide",klasse:"4.3",state:"vaste stof"},
+  "1408":{name:"Ferrosilicium",klasse:"4.3",state:"vaste stof"},
+  "1415":{name:"Lithium",klasse:"4.3",state:"vaste stof",note:"Reageert hevig met water."},
+  "1428":{name:"Natrium",klasse:"4.3",state:"vaste stof",note:"Heftige reactie met water → waterstof."},
+  "1438":{name:"Aluminiumnitraat",klasse:"5.1",state:"vaste stof"},
+  "1439":{name:"Ammoniumdichromaat",klasse:"5.1",state:"vaste stof"},
+  "1442":{name:"Ammoniumperchloraat",klasse:"5.1",state:"vaste stof"},
+  "1454":{name:"Calciumnitraat",klasse:"5.1",state:"vaste stof"},
+  "1474":{name:"Magnesiumnitraat",klasse:"5.1",state:"vaste stof"},
+  "1477":{name:"Anorganische nitraten, n.a.s.",klasse:"5.1",state:"vaste stof"},
+  "1486":{name:"Kaliumnitraat",klasse:"5.1",state:"vaste stof"},
+  "1495":{name:"Natriumchloraat",klasse:"5.1",state:"vaste stof"},
+  "1498":{name:"Natriumnitraat",klasse:"5.1",state:"vaste stof"},
+  "1500":{name:"Natriumnitriet",klasse:"5.1",state:"vaste stof"},
+  "1547":{name:"Aniline",klasse:"6.1",state:"vloeistof",note:"Giftig via huid en damp."},
+  "1556":{name:"Arseenverbinding, vloeibaar, n.a.s.",klasse:"6.1",state:"vloeistof"},
+  "1561":{name:"Arseentrioxide",klasse:"6.1",state:"vaste stof"},
+  "1564":{name:"Bariumverbinding, n.a.s.",klasse:"6.1",state:"vaste stof"},
+  "1580":{name:"Chloorpicrine",klasse:"6.1",state:"vloeistof"},
+  "1589":{name:"Cyanogeenchloride, gestabiliseerd",klasse:"2",state:"gas",note:"Levensgevaarlijk."},
+  "1591":{name:"o-dichloorbenzeen",klasse:"6.1",state:"vloeistof"},
+  "1593":{name:"Dichloormethaan",klasse:"6.1",state:"vloeistof"},
+  "1594":{name:"Diethylsulfaat",klasse:"6.1",state:"vloeistof"},
+  "1604":{name:"Ethyleendiamine",klasse:"8",state:"vloeistof"},
+  "1605":{name:"Ethyleendibromide",klasse:"6.1",state:"vloeistof"},
+  "1613":{name:"Waterstofcyanide-oplossing",klasse:"6.1",state:"vloeistof"},
+  "1648":{name:"Acetonitril",klasse:"3",state:"vloeistof"},
+  "1649":{name:"Anti-klop motorbrandstofmengsel",klasse:"6.1",state:"vloeistof",note:"Loodverbinding mogelijk."},
+  "1654":{name:"Nicotine",klasse:"6.1",state:"vloeistof",note:"Zeer giftig in zuivere vorm."},
+  "1660":{name:"Stikstofmonoxide, samengeperst",klasse:"2",state:"gas"},
+  "1662":{name:"Nitrobenzeen",klasse:"6.1",state:"vloeistof"},
+  "1663":{name:"Nitrofenolen",klasse:"6.1",state:"vaste stof"},
+  "1664":{name:"Nitrotoluenen",klasse:"6.1",state:"vloeistof"},
+  "1670":{name:"Perchloormethylmercaptaan",klasse:"6.1",state:"vloeistof"},
+  "1671":{name:"Fenol, vast",klasse:"6.1",state:"vaste stof"},
+  "1680":{name:"Kaliumcyanide, vast",klasse:"6.1",state:"vaste stof",note:"Zeer giftig — bij contact met zuur ontstaat blauwzuurdamp."},
+  "1689":{name:"Natriumcyanide, vast",klasse:"6.1",state:"vaste stof",note:"Zeer giftig — bij contact met zuur ontstaat blauwzuurdamp."},
+  "1690":{name:"Natriumfluoride, vast",klasse:"6.1",state:"vaste stof"},
+  "1707":{name:"Thalliumverbinding, n.a.s.",klasse:"6.1",state:"vaste stof"},
+  "1710":{name:"Trichloorethyleen",klasse:"6.1",state:"vloeistof"},
+  "1715":{name:"Azijnzuuranhydride",klasse:"8",state:"vloeistof",note:"Bijtend, brandbaar."},
+  "1719":{name:"Bijtende loog, n.a.s.",klasse:"8",state:"vloeistof"},
+  "1723":{name:"Allyliodide",klasse:"3",state:"vloeistof"},
+  "1730":{name:"Antimoonpentachloride, vloeibaar",klasse:"8",state:"vloeistof"},
+  "1733":{name:"Antimoontrichloride",klasse:"8",state:"vaste stof"},
+  "1738":{name:"Benzylchloride",klasse:"6.1",state:"vloeistof"},
+  "1741":{name:"Boortrichloride",klasse:"2",state:"gas"},
+  "1744":{name:"Broom (vloeibaar)",klasse:"8",state:"vloeistof",note:"Donkerbruin, zeer bijtend en giftig."},
+  "1748":{name:"Calciumhypochloriet, droog",klasse:"5.1",state:"vaste stof"},
+  "1750":{name:"Chlooracetic acid (oplossing)",klasse:"6.1",state:"vloeistof"},
+  "1754":{name:"Chloorsulfonzuur",klasse:"8",state:"vloeistof",note:"Reageert hevig met water."},
+  "1755":{name:"Chroomzuuroplossing",klasse:"8",state:"vloeistof"},
+  "1759":{name:"Bijtende vaste stof, n.a.s.",klasse:"8",state:"vaste stof"},
+  "1760":{name:"Bijtende vloeistof, n.a.s.",klasse:"8",state:"vloeistof"},
+  "1764":{name:"Dichloorazijnzuur",klasse:"8",state:"vloeistof"},
+  "1773":{name:"IJzer(III)chloride, watervrij",klasse:"8",state:"vaste stof"},
+  "1779":{name:"Mierenzuur (formyl)",klasse:"8",state:"vloeistof"},
+  "1789":{name:"Zoutzuur (HCl, oplossing)",klasse:"8",state:"vloeistof",note:"Bijtende dampen; tast metaal aan."},
+  "1790":{name:"Fluorwaterstofzuur",klasse:"8",state:"vloeistof",note:"Zeer bijtend, ook door huid; tast bot aan."},
+  "1791":{name:"Hypochlorietoplossing (bleekwater)",klasse:"8",state:"vloeistof"},
+  "1796":{name:"Nitrerende zuurmengsels",klasse:"8",state:"vloeistof"},
+  "1802":{name:"Perchloorzuur (≤50%)",klasse:"8",state:"vloeistof"},
+  "1805":{name:"Fosforzuur, oplossing",klasse:"8",state:"vloeistof"},
+  "1806":{name:"Fosforpentachloride",klasse:"8",state:"vaste stof"},
+  "1807":{name:"Fosforpentoxide",klasse:"8",state:"vaste stof",note:"Heftige reactie met water."},
+  "1808":{name:"Fosfortribromide",klasse:"8",state:"vloeistof"},
+  "1809":{name:"Fosfortrichloride",klasse:"6.1",state:"vloeistof",note:"Bijtend + giftig + waterreactief."},
+  "1810":{name:"Fosforoxychloride",klasse:"6.1",state:"vloeistof"},
+  "1813":{name:"Kaliumhydroxide, vast",klasse:"8",state:"vaste stof"},
+  "1814":{name:"Kaliumhydroxide-oplossing",klasse:"8",state:"vloeistof"},
+  "1818":{name:"Siliciumtetrachloride",klasse:"8",state:"vloeistof"},
+  "1823":{name:"Natriumhydroxide, vast",klasse:"8",state:"vaste stof"},
+  "1824":{name:"Natriumhydroxide-oplossing (loog)",klasse:"8",state:"vloeistof"},
+  "1827":{name:"Tinchloride, watervrij",klasse:"8",state:"vaste stof"},
+  "1828":{name:"Zwavelchloriden",klasse:"8",state:"vloeistof"},
+  "1829":{name:"Zwaveltrioxide, gestabiliseerd",klasse:"8",state:"vloeistof",note:"Heftige reactie met water → zwavelzuur."},
+  "1830":{name:"Zwavelzuur (>51%)",klasse:"8",state:"vloeistof",note:"Heftige reactie met water; sterk bijtend."},
+  "1831":{name:"Zwavelzuur, rokend (oleum)",klasse:"8",state:"vloeistof",note:"Geeft witte rook in lucht."},
+  "1832":{name:"Verbruikt zwavelzuur",klasse:"8",state:"vloeistof"},
+  "1834":{name:"Sulfurylchloride",klasse:"6.1",state:"vloeistof"},
+  "1836":{name:"Thionylchloride",klasse:"8",state:"vloeistof",note:"Reageert hevig met water."},
+  "1838":{name:"Titaantetrachloride",klasse:"8",state:"vloeistof",note:"Witte mistwolk bij water."},
+  "1840":{name:"Zinkchloride-oplossing",klasse:"8",state:"vloeistof"},
+  "1845":{name:"Kooldioxide, vast (droogijs)",klasse:"9",state:"vaste stof",note:"Verstikkend; bevriezingsletsels."},
+  "1846":{name:"Tetrachloorkoolstof",klasse:"6.1",state:"vloeistof"},
+  "1848":{name:"Propionzuur",klasse:"8",state:"vloeistof"},
+  "1862":{name:"Ethylcrotonaat",klasse:"3",state:"vloeistof"},
+  "1863":{name:"Vliegtuigbrandstof, turbomotor (Jet A1, etc.)",klasse:"3",state:"vloeistof"},
+  "1866":{name:"Harsoplossing",klasse:"3",state:"vloeistof"},
+  "1869":{name:"Magnesium of magnesiumlegeringen",klasse:"4.1",state:"vaste stof"},
+  "1888":{name:"Chloroform",klasse:"6.1",state:"vloeistof"},
+  "1897":{name:"Tetrachlooretheen (perchlooretheen)",klasse:"6.1",state:"vloeistof"},
+  "1907":{name:"Sodalime (natronkalk)",klasse:"8",state:"vaste stof"},
+  "1910":{name:"Calciumoxide (ongebluste kalk)",klasse:"8",state:"vaste stof",note:"Heftige reactie met water; warmteontwikkeling."},
+  "1942":{name:"Ammoniumnitraat (>0,2% brandbaar materiaal)",klasse:"5.1",state:"vaste stof",note:"Berucht: massa-explosief in bepaalde omstandigheden."},
+  "1950":{name:"Aerosolen",klasse:"2",state:"gas",note:"Drukpot — kan exploderen in vuur."},
+  "1951":{name:"Argon, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "1956":{name:"Samengeperst gas, n.a.s.",klasse:"2",state:"gas"},
+  "1962":{name:"Ethyleen",klasse:"2",state:"gas"},
+  "1965":{name:"Koolwaterstofgasmengsel, vloeibaar (LPG)",klasse:"2",state:"gas",note:"LPG-mengsel; zwaarder dan lucht."},
+  "1966":{name:"Waterstof, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "1969":{name:"Isobutaan",klasse:"2",state:"gas"},
+  "1971":{name:"Aardgas / methaan, samengeperst (CNG)",klasse:"2",state:"gas"},
+  "1972":{name:"Aardgas / methaan, vloeibaar gemaakt (LNG)",klasse:"2",state:"vloeistof",note:"Cryogeen; verdamping → grote brandbare wolk."},
+  "1977":{name:"Stikstof, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "1978":{name:"Propaan",klasse:"2",state:"gas"},
+  "1986":{name:"Alcoholen, brandbaar, giftig, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1987":{name:"Alcoholen, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1988":{name:"Aldehyden, brandbaar, giftig, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1989":{name:"Aldehyden, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1992":{name:"Brandbare vloeistof, giftig, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1993":{name:"Brandbare vloeistof, n.a.s.",klasse:"3",state:"vloeistof"},
+  "1999":{name:"Teer, vloeibaar",klasse:"3",state:"vloeistof"},
+  "2014":{name:"Waterstofperoxide-oplossing (20–60%)",klasse:"5.1",state:"vloeistof"},
+  "2015":{name:"Waterstofperoxide-oplossing (>60%)",klasse:"5.1",state:"vloeistof",note:"Sterk oxiderend, kan zelf ontleden."},
+  "2031":{name:"Salpeterzuur (HNO₃)",klasse:"8",state:"vloeistof",note:"Bijtend + sterk oxiderend; rode rook bij ontleding."},
+  "2032":{name:"Salpeterzuur, rokend",klasse:"8",state:"vloeistof"},
+  "2046":{name:"Cymeen",klasse:"3",state:"vloeistof"},
+  "2055":{name:"Styreen-monomeer, gestabiliseerd",klasse:"3",state:"vloeistof"},
+  "2078":{name:"Tolueendiisocyanaat (TDI)",klasse:"6.1",state:"vloeistof"},
+  "2186":{name:"Waterstofchloride, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "2187":{name:"Kooldioxide, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "2188":{name:"Arsine",klasse:"2",state:"gas",note:"Zeer giftig én brandbaar gas."},
+  "2189":{name:"Dichloorsilaan",klasse:"2",state:"gas"},
+  "2191":{name:"Sulfurylfluoride",klasse:"2",state:"gas"},
+  "2192":{name:"Germaan",klasse:"2",state:"gas"},
+  "2199":{name:"Fosfine",klasse:"2",state:"gas",note:"Zeer giftig; zelfontbrandbaar gas."},
+  "2200":{name:"Propadieen, gestabiliseerd",klasse:"2",state:"gas"},
+  "2201":{name:"Distikstofmonoxide, sterk gekoeld vloeibaar",klasse:"2",state:"vloeistof"},
+  "2203":{name:"Silaan",klasse:"2",state:"gas",note:"Zelfontbrandbaar in lucht."},
+  "2204":{name:"Carbonylsulfide",klasse:"2",state:"gas"},
+  "2208":{name:"Calciumhypochloriet, mengsels, droog",klasse:"5.1",state:"vaste stof"},
+  "2209":{name:"Formaldehyde-oplossing (≥25%)",klasse:"8",state:"vloeistof"},
+  "2211":{name:"Polymeerparels, expandeerbaar",klasse:"9",state:"vaste stof"},
+  "2218":{name:"Acrylzuur, gestabiliseerd",klasse:"8",state:"vloeistof"},
+  "2225":{name:"Benzeensulfonylchloride",klasse:"8",state:"vloeistof"},
+  "2235":{name:"Chloorbenzylchloriden, vloeibaar",klasse:"6.1",state:"vloeistof"},
+  "2238":{name:"Chloortolueen",klasse:"3",state:"vloeistof"},
+  "2253":{name:"N,N-dimethylaniline",klasse:"6.1",state:"vloeistof"},
+  "2257":{name:"Kalium",klasse:"4.3",state:"vaste stof",note:"Heftige reactie met water → waterstof + brand."},
+  "2258":{name:"1,2-propyleendiamine",klasse:"8",state:"vloeistof"},
+  "2259":{name:"Triethyleentetramine",klasse:"8",state:"vloeistof"},
+  "2280":{name:"Hexamethyleendiamine, vast",klasse:"8",state:"vaste stof"},
+  "2284":{name:"Isobutyronitril",klasse:"3",state:"vloeistof"},
+  "2294":{name:"N-methylaniline",klasse:"6.1",state:"vloeistof"},
+  "2304":{name:"Naftaleen, gesmolten",klasse:"4.1",state:"vloeistof",note:"Hete vloeibare stof; brandwondengevaar."},
+  "2312":{name:"Fenol, gesmolten",klasse:"6.1",state:"vloeistof",note:"Hete giftige plas."},
+  "2315":{name:"PCB's (polychloorbifenylen)",klasse:"9",state:"vloeistof"},
+  "2330":{name:"Undecaan",klasse:"3",state:"vloeistof"},
+  "2331":{name:"Zinkchloride, watervrij",klasse:"8",state:"vaste stof"},
+  "2336":{name:"Allylformiaat",klasse:"3",state:"vloeistof"},
+  "2348":{name:"Butylacrylaten, gestabiliseerd",klasse:"3",state:"vloeistof"},
+  "2357":{name:"Cyclohexylamine",klasse:"8",state:"vloeistof"},
+  "2362":{name:"1,1-dichloorethaan",klasse:"3",state:"vloeistof"},
+  "2381":{name:"Dimethyldisulfide",klasse:"3",state:"vloeistof"},
+  "2398":{name:"Methyl-tert-butylether (MTBE)",klasse:"3",state:"vloeistof"},
+  "2426":{name:"Ammoniumnitraat, vloeibaar",klasse:"5.1",state:"vloeistof"},
+  "2447":{name:"Fosfor, wit, gesmolten",klasse:"4.2",state:"vloeistof",note:"Spontaan ontvlambaar."},
+  "2448":{name:"Zwavel, gesmolten",klasse:"4.1",state:"vloeistof",note:"Hete plas; bij brand SO₂."},
+  "2449":{name:"Calciumcarbonaat",klasse:"4.3",state:"vaste stof"},
+  "2480":{name:"Methylisocyanaat",klasse:"6.1",state:"vloeistof",note:"Berucht door Bhopal-ramp."},
+  "2481":{name:"Ethylisocyanaat",klasse:"3",state:"vloeistof"},
+  "2486":{name:"Isobutylisocyanaat",klasse:"3",state:"vloeistof"},
+  "2489":{name:"Difenylmethaan-4,4'-diisocyanaat (MDI)",klasse:"6.1",state:"vloeistof"},
+  "2581":{name:"Aluminiumchloride-oplossing",klasse:"8",state:"vloeistof"},
+  "2584":{name:"Methaansulfonzuur",klasse:"8",state:"vloeistof"},
+  "2585":{name:"Sulfonzuren met >5% vrij zwavelzuur",klasse:"8",state:"vaste stof"},
+  "2586":{name:"Sulfonzuren ≤5% vrij zwavelzuur",klasse:"8",state:"vloeistof"},
+  "2588":{name:"Pesticide, vast, giftig, n.a.s.",klasse:"6.1",state:"vaste stof"},
+  "2672":{name:"Ammonia, oplossing (10–35%)",klasse:"8",state:"vloeistof",note:"Stekende geur; geeft ammoniakdamp af."},
+  "2735":{name:"Aminen, bijtend, n.a.s.",klasse:"8",state:"vloeistof"},
+  "2761":{name:"Organochloorpesticide, vast, giftig",klasse:"6.1",state:"vaste stof"},
+  "2789":{name:"Azijnzuur (>80%) of azijnzuur, ijs-",klasse:"8",state:"vloeistof"},
+  "2790":{name:"Azijnzuur (10–80%)",klasse:"8",state:"vloeistof"},
+  "2796":{name:"Zwavelzuur, accuvloeistof",klasse:"8",state:"vloeistof"},
+  "2810":{name:"Giftige vloeistof, organisch, n.a.s.",klasse:"6.1",state:"vloeistof"},
+  "2811":{name:"Giftige vaste stof, organisch, n.a.s.",klasse:"6.1",state:"vaste stof"},
+  "2814":{name:"Besmettelijke stof voor mens",klasse:"6.2",state:"divers",note:"Categorie A — gespecialiseerde dienst nodig."},
+  "2815":{name:"N-aminoethylpiperazine",klasse:"8",state:"vloeistof"},
+  "2900":{name:"Besmettelijke stof voor dier",klasse:"6.2",state:"divers"},
+  "2920":{name:"Bijtende vloeistof, brandbaar, n.a.s.",klasse:"8",state:"vloeistof"},
+  "2922":{name:"Bijtende vloeistof, giftig, n.a.s.",klasse:"8",state:"vloeistof"},
+  "2924":{name:"Brandbare vloeistof, bijtend, n.a.s.",klasse:"3",state:"vloeistof"},
+  "2967":{name:"Sulfaminzuur",klasse:"8",state:"vaste stof"},
+  "2978":{name:"Uraniumhexafluoride, radioactief",klasse:"7",state:"vaste stof",note:"Reageert met water → fluorwaterstof + uranylfluoride."},
+  "3077":{name:"Milieugevaarlijke stof, vast, n.a.s.",klasse:"9",state:"vaste stof"},
+  "3082":{name:"Milieugevaarlijke stof, vloeibaar, n.a.s.",klasse:"9",state:"vloeistof"},
+  "3089":{name:"Metalen poeder, brandbaar, n.a.s.",klasse:"4.1",state:"vaste stof"},
+  "3090":{name:"Lithium-metaal-batterijen",klasse:"9",state:"vaste stof",note:"Brandgevaar; reageert met water."},
+  "3091":{name:"Lithium-metaal-batterijen in/met apparaten",klasse:"9",state:"vaste stof"},
+  "3110":{name:"Vast organisch peroxide, type F",klasse:"5.2",state:"vaste stof"},
+  "3148":{name:"Met water reactieve vloeistof, n.a.s.",klasse:"4.3",state:"vloeistof"},
+  "3151":{name:"Polyhalogeenbifenylen, vloeibaar",klasse:"9",state:"vloeistof"},
+  "3170":{name:"Aluminiumsmeltrestproducten",klasse:"4.3",state:"vaste stof"},
+  "3175":{name:"Vaste stoffen met brandbare vloeistof, n.a.s.",klasse:"4.1",state:"vaste stof"},
+  "3208":{name:"Met water reactieve metalen, n.a.s.",klasse:"4.3",state:"vaste stof"},
+  "3245":{name:"Genetisch gemodificeerde micro-organismen",klasse:"9",state:"divers"},
+  "3257":{name:"Verhitte vloeistof, n.a.s. (≥100 °C)",klasse:"9",state:"vloeistof",note:"Hete plas; brandwondengevaar."},
+  "3265":{name:"Bijtende, brandbare vloeistof, organisch, n.a.s.",klasse:"8",state:"vloeistof"},
+  "3266":{name:"Bijtende, basische vloeistof, anorganisch, n.a.s.",klasse:"8",state:"vloeistof"},
+  "3267":{name:"Bijtende, basische vloeistof, organisch, n.a.s.",klasse:"8",state:"vloeistof"},
+  "3268":{name:"Veiligheidsairbag-modules / gordelspanners",klasse:"9",state:"vaste stof"},
+  "3269":{name:"Polyesterhars-set",klasse:"3",state:"vloeistof"},
+  "3286":{name:"Brandbare vloeistof, giftig, bijtend, n.a.s.",klasse:"3",state:"vloeistof"},
+  "3287":{name:"Giftige vloeistof, anorganisch, n.a.s.",klasse:"6.1",state:"vloeistof"},
+  "3288":{name:"Giftige vaste stof, anorganisch, n.a.s.",klasse:"6.1",state:"vaste stof"},
+  "3291":{name:"Klinisch afval, ongespecificeerd",klasse:"6.2",state:"divers"},
+  "3293":{name:"Hydrazine in waterige oplossing (≤37%)",klasse:"6.1",state:"vloeistof"},
+  "3295":{name:"Koolwaterstoffen, vloeibaar, n.a.s.",klasse:"3",state:"vloeistof"},
+  "3334":{name:"Luchtvaartgereguleerde brandbare vloeistof, n.a.s.",klasse:"9",state:"vloeistof"},
+  "3361":{name:"Chloorsilanen, giftig, bijtend, n.a.s.",klasse:"6.1",state:"vloeistof"},
+  "3373":{name:"Biologische stof, categorie B",klasse:"6.2",state:"divers"},
+  "3375":{name:"Ammoniumnitraat, emulsies / suspensies",klasse:"5.1",state:"divers"},
+  "3380":{name:"Onbestendige explosieven onder dempend medium, n.a.s.",klasse:"4.1",state:"vaste stof"},
+  "3475":{name:"Ethanol-benzinemengsel (E10/E85)",klasse:"3",state:"vloeistof"},
+  "3480":{name:"Lithium-ion-batterijen",klasse:"9",state:"vaste stof",note:"Brandgevaar bij beschadiging; thermische runaway."},
+  "3481":{name:"Lithium-ion-batterijen in/met apparaten",klasse:"9",state:"vaste stof"},
+  "3493":{name:"Brandbare vaste stof, oxiderend, organisch, n.a.s.",klasse:"4.1",state:"vaste stof"},
+  "3494":{name:"Aardolie ruw, zuur, brandbaar, giftig",klasse:"3",state:"vloeistof"},
+  "3506":{name:"Kwik in samengestelde apparaten",klasse:"8",state:"divers"},
+  "3528":{name:"Verbrandingsmotor of voertuig met brandbare vloeistof",klasse:"3",state:"divers"},
+  "3530":{name:"Verbrandingsmotor of voertuig",klasse:"9",state:"divers"}
+};
+
+/* ============================================================
+   Logica
+   ============================================================ */
+const $kemler = document.getElementById("kemler");
+const $un = document.getElementById("un");
+const $reset = document.getElementById("reset");
+
+const elGevaar = document.getElementById("result-gevaar");
+const elStof = document.getElementById("result-stof");
+const elLeak = document.getElementById("result-leak");
+
+const KLASSE_NAAM = {
+  "1":"Ontplofbare stof",
+  "2":"Gas",
+  "3":"Brandbare vloeistof",
+  "4.1":"Brandbare vaste stof",
+  "4.2":"Vatbaar voor zelfontbranding",
+  "4.3":"Met water brandbaar gas vormend",
+  "5.1":"Oxiderende stof",
+  "5.2":"Organisch peroxide",
+  "6.1":"Giftige stof",
+  "6.2":"Besmettelijke stof",
+  "7":"Radioactieve stof",
+  "8":"Bijtende stof",
+  "9":"Diverse gevaarlijke stoffen"
+};
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
+  })[m]);
+}
+
+function renderKemler(code){
+  if(!code){
+    elGevaar.className = "alert muted";
+    elGevaar.innerHTML = "<h2>Hoofdgevaar (gevarencode)</h2><p>Vul het bovenste nummer in om de specifieke gevaren te zien.</p>";
+    elLeak.className = "alert muted";
+    elLeak.innerHTML = "<h2>Wat gebeurt er bij lekkage?</h2><p>Wacht op invoer van de gevarencode hierboven.</p>";
+    return;
+  }
+  const norm = code.toUpperCase().trim();
+  const data = KEMLER[norm];
+
+  // Zwaarwegende kenmerken
+  const isX = norm.startsWith("X");
+  const digits = norm.replace(/^X/,"");
+  const intensified = digits.length>=2 && digits[0]===digits[1];
+
+  if(!data){
+    elGevaar.className = "alert info";
+    elGevaar.innerHTML =
+      "<h2>Hoofdgevaar (gevarencode)</h2>"+
+      "<p class='title'>Code "+escapeHtml(norm)+" niet herkend</p>"+
+      "<p>Geef de hulpdiensten beide nummers door &mdash; zij beschikken over de volledige ADR-tabel.</p>"+
+      "<p style='margin-top:8px;color:#666;font-size:13px'>"+
+        "<strong>Algemene leesregels.</strong> Eerste cijfer = primair gevaar (3=brand, 6=gif, 8=bijtend &hellip;). "+
+        "Verdubbelde cijfers (b.v. 33) = versterkt. Een &lsquo;X&rsquo; ervoor = mag niet in contact komen met water."+
+      "</p>";
+    elLeak.className = "alert muted";
+    elLeak.innerHTML = "<h2>Wat gebeurt er bij lekkage?</h2><p>Code niet herkend &mdash; volg de algemene noodprocedure hieronder.</p>";
+    return;
+  }
+
+  // Hoofdgevaar
+  let cls = "warn";
+  if(/^[267]/.test(digits) || isX || intensified) cls = "danger";
+  if(digits.startsWith("9") || digits === "20") cls = "info";
+
+  let metaTags = "";
+  if(isX) metaTags += "<span class='tag x'>X &middot; geen water</span>";
+  if(intensified) metaTags += "<span class='tag intense'>versterkt</span>";
+
+  elGevaar.className = "alert "+cls;
+  elGevaar.innerHTML =
+    "<h2>Hoofdgevaar (gevarencode "+escapeHtml(norm)+")</h2>"+
+    "<p class='title'>"+escapeHtml(data.title)+"</p>"+
+    "<p>"+escapeHtml(data.desc)+"</p>"+
+    (metaTags ? "<div class='meta'>"+metaTags+"</div>" : "");
+
+  // Lekkagegevolgen + acties
+  elLeak.className = "alert "+(cls==="danger"?"danger":"warn");
+  let leakHtml = "<h2>Wat gebeurt er bij lekkage?</h2>";
+  leakHtml += "<ul>";
+  data.leak.forEach(it => leakHtml += "<li>"+escapeHtml(it)+"</li>");
+  leakHtml += "</ul>";
+  if(data.steps && data.steps.length){
+    leakHtml += "<p style='margin-top:10px'><strong>Specifieke acties</strong></p><ul>";
+    data.steps.forEach(it => leakHtml += "<li>"+escapeHtml(it)+"</li>");
+    leakHtml += "</ul>";
+  }
+  if(isX){
+    leakHtml += "<p style='margin-top:10px;color:#5d1a14'><strong>Geen water gebruiken</strong> &mdash; ook niet om te koelen of te spoelen. De &lsquo;X&rsquo; betekent dat de stof hevig met water reageert.</p>";
+  }
+  elLeak.innerHTML = leakHtml;
+}
+
+function renderUN(code){
+  if(!code){
+    elStof.className = "alert muted";
+    elStof.innerHTML = "<h2>Stof (UN&#8209;nummer)</h2><p>Vul het onderste nummer in om de stof te identificeren.</p>";
+    return;
+  }
+  const norm = code.replace(/\D/g,"").trim();
+  const data = UN[norm];
+
+  if(!data){
+    elStof.className = "alert info";
+    elStof.innerHTML =
+      "<h2>Stof (UN&#8209;nummer)</h2>"+
+      "<p class='title'>UN "+escapeHtml(norm)+" niet in lijst</p>"+
+      "<p>Deze app bevat de meest voorkomende ~330 UN&#8209;nummers. Geef het nummer door aan de hulpdiensten &mdash; zij hebben de volledige ADR-databank.</p>";
+    return;
+  }
+
+  const klasseLabel = KLASSE_NAAM[data.klasse] || ("Klasse "+data.klasse);
+
+  let html = "<h2>Stof (UN "+escapeHtml(norm)+")</h2>"+
+             "<p class='title'>"+escapeHtml(data.name)+"</p>";
+  if(data.note) html += "<p>"+escapeHtml(data.note)+"</p>";
+  html += "<div class='meta'>"+
+            "<span class='tag'>Klasse "+escapeHtml(data.klasse)+"</span>"+
+            "<span class='tag'>"+escapeHtml(klasseLabel)+"</span>"+
+            "<span class='tag'>"+escapeHtml(data.state)+"</span>"+
+          "</div>";
+
+  // Visuele cue per klasse
+  let cls = "info";
+  if(["3","2","1","4.1","4.2","4.3","5.1","5.2"].includes(data.klasse)) cls = "warn";
+  if(["6.1","6.2","7","8"].includes(data.klasse)) cls = "danger";
+  if(data.klasse === "9") cls = "info";
+
+  elStof.className = "alert "+cls;
+  elStof.innerHTML = html;
+}
+
+function update(){
+  renderKemler($kemler.value.trim());
+  renderUN($un.value.trim());
+}
+
+$kemler.addEventListener("input", e => {
+  // Sta cijfers en hoofdletter X toe
+  e.target.value = e.target.value.toUpperCase().replace(/[^0-9X]/g,"").slice(0,4);
+  update();
+});
+$un.addEventListener("input", e => {
+  e.target.value = e.target.value.replace(/\D/g,"").slice(0,4);
+  update();
+});
+$reset.addEventListener("click", () => {
+  $kemler.value = "";
+  $un.value = "";
+  update();
+  $kemler.focus();
+});
+
+// Initiële render
+update();
+</script>
+</body>
+</html>
